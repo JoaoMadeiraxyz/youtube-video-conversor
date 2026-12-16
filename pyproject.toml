@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "video-conversor"
+version = "0.1.0"
+description = "Download a YouTube video as MP4 or its audio as MP3"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["yt-dlp[default]"]
+
+[project.scripts]
+video-conversor = "video_conversor:main"
+
+[tool.setuptools]
+py-modules = ["video_conversor"]
