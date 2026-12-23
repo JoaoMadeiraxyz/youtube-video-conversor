@@ -42,7 +42,7 @@ The choice is saved in `~/.joaomadeiraxyz-video-conversor.json`. Run `setup` aga
 ## Usage
 
 ```sh
-video-conversor "<url>" [--no-audio | --no-video] [--quality low|medium|high|highest|4k]
+video-conversor "<url>" [--no-audio | --no-video] [--quality low|medium|high|highest|4k] [--base64] [--cookies-from-browser [BROWSER]]
 ```
 
 | Command | Result |
@@ -52,6 +52,12 @@ video-conversor "<url>" [--no-audio | --no-video] [--quality low|medium|high|hig
 | `video-conversor "<url>" --no-video` | `audio/<title>.mp3` with audio only |
 
 `--no-audio` and `--no-video` cannot be used together.
+
+`--base64` also writes `<file>.txt` next to the download (e.g. `video/<title>.txt`), containing the file as a base64 Data URI on a single line (`data:video/mp4;base64,...`, or `data:audio/mpeg;base64,...` for MP3). It works with any of the modes above.
+
+### Cookies (login)
+
+Some sites (Instagram, mostly) require a logged-in session. `--cookies-from-browser` makes yt-dlp read the login cookies of your browser: `--cookies-from-browser` alone uses Chrome, or pass another one (`safari`, `firefox`, `edge`, `brave`...). On macOS, the first time, Keychain asks for permission to read Chrome's cookies (and the terminal may need Full Disk Access for Safari). Put the URL before the flag, or use `--cookies-from-browser=chrome`, so the URL is not read as the browser name.
 
 ### Quality
 

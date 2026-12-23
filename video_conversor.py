@@ -1,6 +1,8 @@
 """video-conversor: download a YouTube video as MP4 or its audio as MP3."""
 import argparse
+import base64
 import json
+import mimetypes
 import os
 import subprocess
 import sys
@@ -53,11 +55,14 @@ def get_root() -> Path:
     return setup()  # first run
 
 
-def pick_height(url: str, quality: str) -> int:
+def pick_height(url: str, quality: str, browser: str | None = None) -> int:
     """Lowest, middle, best up to 1080p, best up to 1440p, or highest video resolution available for this URL."""
     from yt_dlp import YoutubeDL
 
-    with YoutubeDL({"quiet": True, "noplaylist": True, "js_runtimes": {"node": {}, "deno": {}}}) as ydl:
+    opts = {"quiet": True, "noplaylist": True, "js_runtimes": {"node": {}, "deno": {}}}
+    if browser:
+        opts["cookiesfrombrowser"] = (browser,)
+    with YoutubeDL(opts) as ydl:
         info = ydl.extract_info(url, download=False)
     heights = sorted({f["height"] for f in info["formats"] if f.get("height") and f.get("vcodec") != "none"})
     if not heights:
@@ -67,7 +72,7 @@ def pick_height(url: str, quality: str) -> int:
             "4k": heights[-1]}[quality]
 
 
-def download(url: str, no_audio: bool, no_video: bool, quality: str | None = None) -> None:
+def download(url: str, no_audio: bool, no_video: bool, quality: str | None = None, b64: bool = False, browser: str | None = None) -> None:
     from yt_dlp import YoutubeDL
 
     root = get_root()
@@ -78,7 +83,9 @@ def download(url: str, no_audio: bool, no_video: bool, quality: str | None = Non
         "noplaylist": True,
         "js_runtimes": {"node": {}, "deno": {}},  # YouTube needs a JS runtime for full formats
     }
-    h = f"[height={pick_height(url, quality)}]" if quality and not no_video else ""  # ignored with --no-video
+    if browser:
+        opts["cookiesfrombrowser"] = (browser,)
+    h = f"[height={pick_height(url, quality, browser)}]" if quality and not no_video else ""  # ignored with --no-video
     if h:
         opts["format"] = f"bv*{h}[vcodec^=avc1]+ba[ext=m4a]/b{h}[ext=mp4]/bv*{h}+ba/b{h}"
     if no_audio:
@@ -89,7 +96,13 @@ def download(url: str, no_audio: bool, no_video: bool, quality: str | None = Non
         opts["format"] = "ba/b"
         opts["postprocessors"] = [{"key": "FFmpegExtractAudio", "preferredcodec": "mp3"}]
     with YoutubeDL(opts) as ydl:
-        ydl.download([url])
+        info = ydl.extract_info(url)
+    if b64:
+        f = Path(info["requested_downloads"][0]["filepath"])
+        out = f.with_suffix(".txt")
+        mime = mimetypes.guess_type(f.name)[0]  # mp4 -> video/mp4, mp3 -> audio/mpeg
+        out.write_text(f"data:{mime};base64," + base64.b64encode(f.read_bytes()).decode())
+        print(f"Data URI written to {out}")
 
 
 def main() -> None:
@@ -104,11 +117,13 @@ def main() -> None:
     g.add_argument("--no-audio", action="store_true", help="video only, no audio track (MP4)")
     g.add_argument("--no-video", action="store_true", help="audio only (MP3)")
     p.add_argument("--quality", choices=["low", "medium", "high", "highest", "4k"], help="video resolution: lowest, middle, best up to 1080p, best up to 1440p (highest), or highest available (4k); ignored with --no-video")
+    p.add_argument("--base64", action="store_true", help="also write <file>.txt next to the download, with the file as a base64 Data URI")
+    p.add_argument("--cookies-from-browser", nargs="?", const="chrome", metavar="BROWSER", help="use the login cookies of this browser (default: chrome), e.g. for Instagram posts that require login")
     a = p.parse_args()
     if a.target == "setup":
         setup(a.path)
     else:
-        download(a.target, a.no_audio, a.no_video, a.quality)
+        download(a.target, a.no_audio, a.no_video, a.quality, a.base64, a.cookies_from_browser)
 
 
 if __name__ == "__main__":
